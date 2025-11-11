@@ -60,7 +60,40 @@ make -j$(nproc)
 # Output: output/images/rootfs.tar
 ```
 
-#### Option C: Custom Ubuntu (Day du - 200-500MB)
+#### Option C: Ubuntu Minimal (Vua phai - 80-120MB)
+
+```bash
+#!/bin/bash
+# Chi cai Node.js + basic tools, khong cai het
+
+sudo apt install debootstrap squashfs-tools
+
+mkdir ubuntu-minimal
+cd ubuntu-minimal
+
+# Minbase variant - chi package co ban
+sudo debootstrap --variant=minbase jammy rootfs
+
+sudo chroot rootfs /bin/bash << 'EOF'
+# Cai Node.js
+curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
+apt install -y nodejs
+
+# Xoa cache, docs
+apt clean
+rm -rf /var/lib/apt/lists/*
+rm -rf /usr/share/doc/*
+rm -rf /usr/share/man/*
+exit
+EOF
+
+# Tao tar cho v86
+sudo tar -czf ubuntu-minimal.tar.gz -C rootfs .
+```
+
+Kich thuoc: 80-120MB (thay vi 200-500MB)
+
+#### Option D: Ubuntu Super Minimal (Sieu nhe - 40-60MB)
 
 ```bash
 #!/bin/bash
@@ -252,13 +285,16 @@ echo "To serve: cd $OUTPUT && python3 -m http.server 8080"
 
 ## So sanh cac phuong an
 
-| Phuong an | Kich thuoc | Do kho | Performance | Node.js |
-|-----------|-----------|--------|-------------|---------|
-| v86 + Alpine | 50MB | Trung binh | Tot | Co |
-| v86 + Buildroot | 20MB | Kho | Rat tot | Co |
-| v86 + Ubuntu | 200MB+ | De | Trung binh | Co |
-| WebVM | Depends | De | Tot nhat | Co |
-| JSLinux | 10MB | De | Trung binh | Kho |
+| Phuong an | Kich thuoc | Do kho | Performance | Node.js | De xuat |
+|-----------|-----------|--------|-------------|---------|---------|
+| v86 + Alpine | 50MB | Trung binh | Tot | Co | ⭐ Best |
+| v86 + Ubuntu Super Minimal | 40-60MB | Kho | Tot | Co | Experimental |
+| v86 + Ubuntu Minimal | 80-120MB | Trung binh | Tot | Co | Production |
+| v86 + Buildroot | 20MB | Rat kho | Rat tot | Co | Expert |
+| WebVM/CheerpX | Depends | De | Tot nhat | Co | Commercial |
+| JSLinux | 10MB | De | Trung binh | Kho | Limited |
+
+**De xuat:** Dung Alpine Linux cho hau het truong hop. Chi dung Ubuntu khi bat buoc.
 
 ## Cach chay Node.js trong WebVM
 
