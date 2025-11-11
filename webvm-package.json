@@ -1,0 +1,48 @@
+{
+  "name": "webvm-ubuntu-nodejs",
+  "version": "1.0.0",
+  "description": "Ubuntu/Alpine Linux chay tren browser voi Node.js su dung v86",
+  "main": "index.html",
+  "scripts": {
+    "build": "./build-webvm.sh",
+    "serve": "cd webvm-dist && python3 -m http.server 8080",
+    "dev": "npm run build && npm run serve"
+  },
+  "keywords": [
+    "webvm",
+    "v86",
+    "linux",
+    "nodejs",
+    "browser",
+    "wasm"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "v86": "^2.3.23"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/copy/v86.git"
+  },
+  "notes": {
+    "requirements": [
+      "Docker (de build custom Alpine image)",
+      "Git",
+      "Node.js & npm",
+      "wget",
+      "Python3 (cho http server)"
+    ],
+    "tech_stack": {
+      "emulator": "v86 - JavaScript x86 emulator",
+      "os": "Alpine Linux 3.18 (hoac Ubuntu custom)",
+      "runtime": "Node.js 18.x",
+      "frontend": "Vanilla JS + WebAssembly"
+    },
+    "alternatives": [
+      "WebVM/CheerpX - Commercial, performance tot hon",
+      "JSLinux - Cua Bellard, nhe nhung han che",
+      "WebContainers - StackBlitz technology, chi Node.js"
+    ]
+  }
+}
