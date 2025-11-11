@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebVM - Ubuntu on Browser with Node.js</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            background: rgba(0, 0, 0, 0.3);
+            color: white;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+        }
+        
+        .status {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #4ade80;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .container {
+            flex: 1;
+            display: flex;
+            padding: 20px;
+            gap: 20px;
+            overflow: hidden;
+        }
+        
+        .sidebar {
+            width: 300px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .sidebar h2 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .option {
+            margin-bottom: 15px;
+        }
+        
+        .option label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 600;
+        }
+        
+        .option select, .option button {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .option button {
+            background: #667eea;
+            color: white;
+            border: none;
+            font-weight: 600;
+        }
+        
+        .option button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+        
+        .option button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .main-panel {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #eee;
+        }
+        
+        .tab {
+            padding: 10px 20px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+            position: relative;
+            transition: all 0.3s;
+        }
+        
+        .tab.active {
+            color: #667eea;
+            font-weight: 600;
+        }
+        
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #667eea;
+        }
+        
+        .tab-content {
+            display: none;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #terminal {
+            flex: 1;
+            background: #1e1e1e;
+            border-radius: 5px;
+            padding: 15px;
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+            overflow-y: auto;
+            font-size: 14px;
+        }
+        
+        .screen-container {
+            flex: 1;
+            background: #000;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        
+        #screen {
+            max-width: 100%;
+            max-height: 100%;
+            border: 1px solid #333;
+        }
+        
+        .loading {
+            text-align: center;
+            color: #0f0;
+            font-family: monospace;
+        }
+        
+        .info-box {
+            background: #f0f9ff;
+            border-left: 4px solid #3b82f6;
+            padding: 15px;
+            margin-top: 10px;
+            border-radius: 5px;
+        }
+        
+        .info-box h3 {
+            color: #1e40af;
+            margin-bottom: 10px;
+        }
+        
+        .info-box ul {
+            margin-left: 20px;
+            color: #334155;
+        }
+        
+        .info-box li {
+            margin-bottom: 5px;
+        }
+        
+        .code-block {
+            background: #1e1e1e;
+            color: #0f0;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>WebVM - Ubuntu in Browser</h1>
+        <div class="status">
+            <div class="status-item">
+                <div class="dot"></div>
+                <span id="vm-status">Dang khoi tao...</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="sidebar">
+            <h2>Cau hinh</h2>
+            
+            <div class="option">
+                <label>Chon he dieu hanh:</label>
+                <select id="os-select">
+                    <option value="alpine">Alpine Linux (50MB) - Nhe nhat</option>
+                    <option value="buildroot">Buildroot (20MB) - Rat nhe</option>
+                    <option value="debian">Debian (200MB) - Day du</option>
+                    <option value="custom">Custom Ubuntu (Tu build)</option>
+                </select>
+            </div>
+            
+            <div class="option">
+                <label>RAM:</label>
+                <select id="ram-select">
+                    <option value="128">128 MB</option>
+                    <option value="256" selected>256 MB</option>
+                    <option value="512">512 MB</option>
+                    <option value="1024">1024 MB</option>
+                </select>
+            </div>
+            
+            <div class="option">
+                <button id="start-btn" onclick="startVM()">Khoi dong VM</button>
+            </div>
+            
+            <div class="option">
+                <button onclick="resetVM()">Reset</button>
+            </div>
+            
+            <div class="info-box">
+                <h3>Tinh nang:</h3>
+                <ul>
+                    <li>Chay Linux truc tiep tren browser</li>
+                    <li>Khong can server backend</li>
+                    <li>Ho tro Node.js</li>
+                    <li>Terminal day du</li>
+                    <li>File system</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="main-panel">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('terminal')">Terminal</button>
+                <button class="tab" onclick="switchTab('screen')">GUI</button>
+                <button class="tab" onclick="switchTab('guide')">Huong dan</button>
+            </div>
+            
+            <div id="terminal-tab" class="tab-content active">
+                <div id="terminal">
+                    <div class="loading">
+                        <p>WebVM - Chay Ubuntu voi Node.js trong Browser</p>
+                        <p>=====================================================</p>
+                        <p></p>
+                        <p>Tinh nang:</p>
+                        <p>- v86: JavaScript x86 emulator</p>
+                        <p>- Alpine Linux voi Node.js pre-installed</p>
+                        <p>- Chay hoan toan trong browser (WebAssembly)</p>
+                        <p></p>
+                        <p>Dang tai image...</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="screen-tab" class="tab-content">
+                <div class="screen-container">
+                    <canvas id="screen"></canvas>
+                </div>
+            </div>
+            
+            <div id="guide-tab" class="tab-content">
+                <div style="overflow-y: auto; padding: 20px;">
+                    <h2>Huong dan xay dung Ubuntu ISO cho Web</h2>
+                    
+                    <h3>Phuong an 1: Su dung v86 (Recommended)</h3>
+                    <div class="code-block">
+# Cai dat v86
+npm install v86
+
+# Build Alpine Linux image voi Node.js
+docker run -it alpine:latest /bin/sh
+apk add nodejs npm
+# Custom cau hinh...
+# Export image
+                    </div>
+                    
+                    <h3>Phuong an 2: Su dung Buildroot</h3>
+                    <div class="code-block">
+# Clone buildroot
+git clone https://github.com/buildroot/buildroot.git
+cd buildroot
+
+# Cau hinh
+make menuconfig
+# Chon: Target packages > Interpreter languages > nodejs
+
+# Build
+make
+
+# Output: output/images/rootfs.iso
+                    </div>
+                    
+                    <h3>Phuong an 3: Custom Ubuntu</h3>
+                    <div class="code-block">
+# Su dung cubic de custom Ubuntu
+sudo apt install cubic
+
+# Hoac script tu dong:
+#!/bin/bash
+sudo apt install debootstrap squashfs-tools genisoimage
+
+# Tao rootfs
+mkdir rootfs
+sudo debootstrap --arch=amd64 jammy rootfs
+
+# Cai dat Node.js
+sudo chroot rootfs /bin/bash
+curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
+apt install -y nodejs
+exit
+
+# Build ISO
+sudo mksquashfs rootfs filesystem.squashfs
+sudo genisoimage -o ubuntu-nodejs.iso ...
+                    </div>
+                    
+                    <h3>Tech Stack can thiet:</h3>
+                    <ul>
+                        <li><strong>v86:</strong> JavaScript x86 emulator</li>
+                        <li><strong>WebAssembly:</strong> Chay native code trong browser</li>
+                        <li><strong>Alpine Linux:</strong> Distribution nhe nhat (5MB base)</li>
+                        <li><strong>xterm.js:</strong> Terminal emulator cho web</li>
+                    </ul>
+                    
+                    <h3>Files can download:</h3>
+                    <ul>
+                        <li>v86.wasm (~5MB)</li>
+                        <li>Linux kernel bzImage (~5MB)</li>
+                        <li>Root filesystem (~20-200MB tuy chon)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let emulator = null;
+        
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName + '-tab').classList.add('active');
+        }
+        
+        function log(message) {
+            const terminal = document.getElementById('terminal');
+            terminal.innerHTML += message + '<br>';
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+        
+        async function startVM() {
+            const btn = document.getElementById('start-btn');
+            btn.disabled = true;
+            btn.textContent = 'Dang khoi dong...';
+            
+            const os = document.getElementById('os-select').value;
+            const ram = parseInt(document.getElementById('ram-select').value);
+            
+            log('');
+            log('=== Khoi dong VM ===');
+            log('He dieu hanh: ' + os);
+            log('RAM: ' + ram + ' MB');
+            log('');
+            
+            document.getElementById('vm-status').textContent = 'Dang chay';
+            
+            log('LUU Y: Demo nay can cac file sau:');
+            log('1. v86.wasm - JavaScript emulator');
+            log('2. Linux kernel image (bzImage)');
+            log('3. Root filesystem image');
+            log('');
+            log('Cac file nay co the download tu:');
+            log('- https://github.com/copy/v86/releases');
+            log('- https://github.com/copy/images (Alpine/Buildroot)');
+            log('');
+            log('De chay day du, ban can:');
+            log('1. Clone repo v86: git clone https://github.com/copy/v86.git');
+            log('2. Chay: npm install && npm run build');
+            log('3. Download images tu repo images');
+            log('4. Cau hinh path trong code');
+            log('');
+            log('Vi du implementation voi v86:');
+            log('');
+            log('const emulator = new V86Starter({');
+            log('    wasm_path: "v86.wasm",');
+            log('    memory_size: ' + ram + ' * 1024 * 1024,');
+            log('    vga_memory_size: 2 * 1024 * 1024,');
+            log('    screen_container: document.getElementById("screen"),');
+            log('    bios: { url: "seabios.bin" },');
+            log('    vga_bios: { url: "vgabios.bin" },');
+            log('    cdrom: { url: "linux.iso" },');
+            log('    autostart: true,');
+            log('});');
+            
+            btn.textContent = 'Da khoi dong (Demo mode)';
+        }
+        
+        function resetVM() {
+            if (emulator) {
+                emulator.stop();
+                emulator = null;
+            }
+            
+            document.getElementById('terminal').innerHTML = `
+                <div class="loading">
+                    <p>WebVM - Chay Ubuntu voi Node.js trong Browser</p>
+                    <p>=====================================================</p>
+                    <p></p>
+                    <p>Ready to start!</p>
+                </div>
+            `;
+            
+            document.getElementById('start-btn').disabled = false;
+            document.getElementById('start-btn').textContent = 'Khoi dong VM';
+            document.getElementById('vm-status').textContent = 'Dang cho';
+        }
+    </script>
+</body>
+</html>
